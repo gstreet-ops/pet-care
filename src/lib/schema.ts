@@ -1,5 +1,13 @@
 import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
 
+// ─── Household Members ───────────────────────────────────────────
+export const householdMembers = sqliteTable("household_members", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  avatar: text("avatar").notNull().default("👤"),
+  createdAt: text("created_at").notNull().default("(datetime('now'))"),
+});
+
 // ─── Pets ────────────────────────────────────────────────────────
 export const pets = sqliteTable("pets", {
   id: text("id").primaryKey(),
@@ -62,6 +70,7 @@ export const feedingLogs = sqliteTable("feeding_logs", {
   date: text("date").notNull(),
   time: text("time").notNull(),
   notes: text("notes"),
+  loggedBy: text("logged_by"),
   createdAt: text("created_at").notNull().default("(datetime('now'))"),
 });
 
@@ -76,6 +85,7 @@ export const medications = sqliteTable("medications", {
   endDate: text("end_date"),
   active: integer("active", { mode: "boolean" }).notNull().default(true),
   notes: text("notes"),
+  loggedBy: text("logged_by"),
   createdAt: text("created_at").notNull().default("(datetime('now'))"),
 });
 
@@ -114,5 +124,6 @@ export const careRoutines = sqliteTable("care_routines", {
   typeId: text("type_id").notNull(),
   date: text("date").notNull(),
   time: text("time").notNull(),
+  loggedBy: text("logged_by"),
   createdAt: text("created_at").notNull().default("(datetime('now'))"),
 });

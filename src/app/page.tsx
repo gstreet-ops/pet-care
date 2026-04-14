@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, createContext, useContext } from "react";
 import {
   PawPrint, Heart, Pill, Utensils, Stethoscope,
   Plus, Trash2, Save, Activity, Weight,
   CheckCircle2, AlertCircle, ArrowLeft, ChevronRight, Calendar, Edit3,
-  User, X, Check, Camera, Image as ImageIcon, Upload,
+  User, Users, X, Check, Camera, Image as ImageIcon, Upload,
 } from "lucide-react";
 import { Badge, Card, Button, Input, Select, EmptyState, Modal } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -41,6 +41,110 @@ type AppData = {
   weightHistory: any[];
   careRoutines: any[];
 };
+
+type HouseholdMember = { id: string; name: string; avatar: string };
+const MemberContext = createContext<{ member: HouseholdMember | null }>({ member: null });
+function useActiveMember() { return useContext(MemberContext).member; }
+
+const MEMBER_EMOJIS = ["👤", "👩", "👨", "👧", "👦", "👵", "👴", "🧑", "👱", "🧔"];
+
+// ─── Household Setup Screen ─────────────────────────────────────
+function HouseholdSetup({ onDone }: { onDone: () => void }) {
+  const [members, setMembers] = useState<HouseholdMember[]>([]);
+  const [name, setName] = useState("");
+  const [emoji, setEmoji] = useState("👤");
+
+  const addMember = async () => {
+    if (!name.trim()) return;
+    await api.household.create({ name: name.trim(), avatar: emoji });
+    setName("");
+    setEmoji("👤");
+    const updated = await api.household.list();
+    setMembers(updated);
+  };
+
+  const removeMember = async (id: string) => {
+    await api.household.delete(id);
+    const updated = await api.household.list();
+    setMembers(updated);
+  };
+
+  return (
+    <div className="min-h-screen flex items-center justify-center p-5">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-200/50">
+            <Users size={28} className="text-white" />
+          </div>
+          <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">Who takes care of your pets?</h1>
+          <p className="text-sm text-gray-500 mt-2">Add household members to track who does what</p>
+        </div>
+
+        <Card className="p-5 mb-4">
+          <div className="flex gap-2 mb-3 flex-wrap">
+            {MEMBER_EMOJIS.map((e) => (
+              <button key={e} onClick={() => setEmoji(e)}
+                className={`w-9 h-9 rounded-lg text-lg flex items-center justify-center transition ${emoji === e ? "bg-indigo-100 ring-2 ring-indigo-500" : "hover:bg-gray-100"}`}
+              >{e}</button>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <Input placeholder="Name" value={name} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
+              onKeyDown={(e: React.KeyboardEvent) => { if (e.key === "Enter") addMember(); }} />
+            <Button onClick={addMember} disabled={!name.trim()}><Plus size={16} /></Button>
+          </div>
+        </Card>
+
+        {members.length > 0 && (
+          <Card className="p-4 mb-4">
+            <div className="space-y-2">
+              {members.map((m) => (
+                <div key={m.id} className="flex items-center gap-3 p-2 rounded-xl bg-gray-50">
+                  <span className="text-xl">{m.avatar}</span>
+                  <span className="flex-1 font-semibold text-gray-800">{m.name}</span>
+                  <button onClick={() => removeMember(m.id)} className="p-1 rounded-lg hover:bg-red-50 transition">
+                    <Trash2 size={14} className="text-red-400" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
+
+        {members.length > 0 && (
+          <Button onClick={onDone} className="w-full" size="lg">Get Started</Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ─── Member Picker Screen ───────────────────────────────────────
+function MemberPicker({ members, onSelect, onManage }: {
+  members: HouseholdMember[]; onSelect: (m: HouseholdMember) => void; onManage: () => void;
+}) {
+  return (
+    <div className="min-h-screen flex items-center justify-center p-5">
+      <div className="w-full max-w-sm">
+        <div className="text-center mb-8">
+          <div className="text-4xl mb-3">🐾</div>
+          <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">Who&apos;s logging in?</h1>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          {members.map((m) => (
+            <Card key={m.id} className="p-5 text-center" onClick={() => onSelect(m)}>
+              <div className="text-3xl mb-2">{m.avatar}</div>
+              <div className="font-bold text-gray-900">{m.name}</div>
+            </Card>
+          ))}
+        </div>
+        <button onClick={onManage} className="w-full mt-4 text-sm text-gray-400 hover:text-gray-600 transition py-2">
+          Manage household members
+        </button>
+      </div>
+    </div>
+  );
+}
 
 // ─── Hook: load all data ─────────────────────────────────────────
 function useAppData() {
@@ -404,6 +508,7 @@ function AddPetForm({
 function DailyCareTracker({ pet, careRoutinesToday, reload }: { pet: Pet; careRoutinesToday: any[]; reload: () => void }) {
   const today = todayStr();
   const types = careTypes[pet.type] || careTypes.dog;
+  const member = useActiveMember();
 
   const toggle = async (typeId: string) => {
     const existing = careRoutinesToday.find((l: any) => l.typeId === typeId);
@@ -413,6 +518,7 @@ function DailyCareTracker({ pet, careRoutinesToday, reload }: { pet: Pet; careRo
       await api.careRoutines.create({
         petId: pet.id, typeId, date: today,
         time: new Date().toTimeString().slice(0, 5),
+        loggedBy: member?.name || null,
       });
     }
     reload();
@@ -448,7 +554,7 @@ function DailyCareTracker({ pet, careRoutinesToday, reload }: { pet: Pet; careRo
               <span className="text-xl">{t.icon}</span>
               <div className="text-left flex-1 min-w-0">
                 <div className={`text-sm font-semibold ${done ? "text-emerald-700" : "text-gray-700"}`}>{t.label}</div>
-                {done && log && <div className="text-xs text-emerald-500">{formatTime(log.time)}</div>}
+                {done && log && <div className="text-xs text-emerald-500">{formatTime(log.time)}{log.loggedBy && ` · ${log.loggedBy}`}</div>}
               </div>
               {done && <CheckCircle2 size={18} className="text-emerald-500 flex-shrink-0" />}
             </button>
@@ -463,10 +569,11 @@ function DailyCareTracker({ pet, careRoutinesToday, reload }: { pet: Pet; careRo
 function FeedingSection({ pet, logs, reload }: { pet: Pet; logs: any[]; reload: () => void }) {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ food: "", amount: "", time: new Date().toTimeString().slice(0, 5), date: todayStr(), notes: "" });
+  const member = useActiveMember();
 
   const addLog = async () => {
     if (!form.food.trim()) return;
-    await api.feeding.create({ ...form, petId: pet.id });
+    await api.feeding.create({ ...form, petId: pet.id, loggedBy: member?.name || null });
     setForm({ food: "", amount: "", time: new Date().toTimeString().slice(0, 5), date: todayStr(), notes: "" });
     setShowAdd(false);
     reload();
@@ -501,7 +608,7 @@ function FeedingSection({ pet, logs, reload }: { pet: Pet; logs: any[]; reload: 
               <div className="text-lg">🍽️</div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-semibold text-gray-800">{l.food}{l.amount && ` — ${l.amount}`}</div>
-                <div className="text-xs text-gray-400">{formatDate(l.date)} at {formatTime(l.time)}{l.notes && ` · ${l.notes}`}</div>
+                <div className="text-xs text-gray-400">{l.loggedBy && `${l.loggedBy} · `}{formatDate(l.date)} at {formatTime(l.time)}{l.notes && ` · ${l.notes}`}</div>
               </div>
               <button onClick={() => remove(l.id)} className="p-1 rounded-lg hover:bg-red-50 opacity-0 group-hover:opacity-100 transition">
                 <Trash2 size={14} className="text-red-400" />
@@ -518,10 +625,11 @@ function FeedingSection({ pet, logs, reload }: { pet: Pet; logs: any[]; reload: 
 function MedicationSection({ pet, meds, reload }: { pet: Pet; meds: any[]; reload: () => void }) {
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ name: "", dosage: "", frequency: "daily", startDate: todayStr(), endDate: "", notes: "" });
+  const member = useActiveMember();
 
   const addMed = async () => {
     if (!form.name.trim()) return;
-    await api.medications.create({ ...form, petId: pet.id });
+    await api.medications.create({ ...form, petId: pet.id, loggedBy: member?.name || null });
     setForm({ name: "", dosage: "", frequency: "daily", startDate: todayStr(), endDate: "", notes: "" });
     setShowAdd(false);
     reload();
@@ -741,11 +849,6 @@ function PetDetail({ pet, data, reload, onBack, onEdit }: {
   const weights = data.weightHistory.filter((w: any) => w.petId === pet.id);
   const todayCare = data.careRoutines.filter((r: any) => r.petId === pet.id && r.date === today);
 
-  const handleAvatarUpload = async (file: File) => {
-    const url = await resizeImage(file, 400);
-    await api.pets.update({ id: pet.id, avatarUrl: url });
-    reload();
-  };
   const handleCoverUpload = async (file: File) => {
     const url = await resizeImage(file, 1200);
     await api.pets.update({ id: pet.id, coverUrl: url });
@@ -783,27 +886,10 @@ function PetDetail({ pet, data, reload, onBack, onEdit }: {
         <button onClick={onBack} className="absolute top-3 left-3 bg-white/20 backdrop-blur-sm p-2 rounded-xl text-white hover:bg-white/30 transition">
           <ArrowLeft size={18} />
         </button>
-        {/* Avatar */}
+        {/* Pet emoji */}
         <div className="absolute -bottom-9 left-5">
-          <div className="relative">
-            <div className="w-[72px] h-[72px] rounded-full border-4 border-white shadow-lg overflow-hidden">
-              {pet.avatarUrl ? (
-                <img src={pet.avatarUrl} alt={pet.name} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-3xl">
-                  {petAvatars[pet.type]}
-                </div>
-              )}
-            </div>
-            <label className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 flex items-center justify-center cursor-pointer shadow-md hover:scale-110 transition">
-              <Camera size={11} className="text-white" />
-              <input type="file" accept="image/*" className="hidden"
-                onChange={async (e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleAvatarUpload(f);
-                  e.target.value = "";
-                }} />
-            </label>
+          <div className="w-[72px] h-[72px] rounded-full border-4 border-white shadow-lg overflow-hidden bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-3xl">
+            {petAvatars[pet.type]}
           </div>
         </div>
       </div>
@@ -892,13 +978,9 @@ function Dashboard({ data, onSelectPet }: { data: AppData; onSelectPet: (id: str
               return (
                 <button key={pet.id} onClick={() => onSelectPet(pet.id)} className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-gray-50 transition">
                   <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0">
-                    {pet.avatarUrl ? (
-                      <img src={pet.avatarUrl} alt={pet.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-lg">
-                        {petAvatars[pet.type]}
-                      </div>
-                    )}
+                    <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-lg">
+                      {petAvatars[pet.type]}
+                    </div>
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
@@ -926,13 +1008,9 @@ function Dashboard({ data, onSelectPet }: { data: AppData; onSelectPet: (id: str
               return (
                 <div key={v.id} className="flex items-center gap-3 p-2 bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl">
                   <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0">
-                    {pet?.avatarUrl ? (
-                      <img src={pet.avatarUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center text-sm">
-                        {pet ? petAvatars[pet.type] : "🐾"}
-                      </div>
-                    )}
+                    <div className="w-full h-full bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center text-sm">
+                      {pet ? petAvatars[pet.type] : "🐾"}
+                    </div>
                   </div>
                   <div className="flex-1">
                     <div className="text-sm font-semibold text-gray-800">{pet?.name} — {v.reason}</div>
@@ -954,13 +1032,9 @@ function Dashboard({ data, onSelectPet }: { data: AppData; onSelectPet: (id: str
               return (
                 <div key={m.id} className="flex items-center gap-3 p-2 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl">
                   <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0">
-                    {pet?.avatarUrl ? (
-                      <img src={pet.avatarUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-sm">
-                        {pet ? petAvatars[pet.type] : "🐾"}
-                      </div>
-                    )}
+                    <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-sm">
+                      {pet ? petAvatars[pet.type] : "🐾"}
+                    </div>
                   </div>
                   <div className="flex-1">
                     <div className="text-sm font-semibold text-gray-800">{pet?.name} — {m.name}</div>
@@ -983,6 +1057,24 @@ export default function Home() {
   const [selectedPetId, setSelectedPetId] = useState<string | null>(null);
   const [showAddPet, setShowAddPet] = useState(false);
   const [editingPet, setEditingPet] = useState<any>(null);
+
+  // Household member state
+  const [members, setMembers] = useState<HouseholdMember[]>([]);
+  const [activeMember, setActiveMember] = useState<HouseholdMember | null>(null);
+  const [membersLoaded, setMembersLoaded] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
+
+  useEffect(() => {
+    api.household.list().then((m) => {
+      setMembers(m);
+      setMembersLoaded(true);
+    }).catch(() => setMembersLoaded(true));
+  }, []);
+
+  const refreshMembers = async () => {
+    const m = await api.household.list();
+    setMembers(m);
+  };
 
   const selectedPet = data.pets.find((p: Pet) => p.id === selectedPetId);
 
@@ -1007,7 +1099,7 @@ export default function Home() {
     setView("detail");
   };
 
-  if (loading) {
+  if (loading || !membersLoaded) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
@@ -1018,109 +1110,134 @@ export default function Home() {
     );
   }
 
+  // First visit: no members exist
+  if (members.length === 0 || showSetup) {
+    return (
+      <HouseholdSetup onDone={async () => {
+        await refreshMembers();
+        setShowSetup(false);
+      }} />
+    );
+  }
+
+  // Return visit: pick a member
+  if (!activeMember) {
+    return (
+      <MemberPicker
+        members={members}
+        onSelect={setActiveMember}
+        onManage={() => setShowSetup(true)}
+      />
+    );
+  }
+
   const nav = [
     { id: "home" as const, label: "Home", icon: <Heart size={20} /> },
     { id: "pets" as const, label: "Pets", icon: <PawPrint size={20} /> },
   ];
 
   return (
-    <div className="min-h-screen">
-      {/* Top Bar */}
-      <div className="bg-white/80 backdrop-blur-md border-b border-indigo-50 px-5 py-4 sticky top-0 z-40">
-        <div className="max-w-lg mx-auto flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-md shadow-indigo-200/50">
-              <PawPrint size={18} className="text-white" />
+    <MemberContext.Provider value={{ member: activeMember }}>
+      <div className="min-h-screen">
+        {/* Top Bar */}
+        <div className="bg-white/80 backdrop-blur-md border-b border-indigo-50 px-5 py-4 sticky top-0 z-40">
+          <div className="max-w-lg mx-auto flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-md shadow-indigo-200/50">
+                <PawPrint size={18} className="text-white" />
+              </div>
+              <h1 className="text-lg font-extrabold text-gray-900 tracking-tight">PetCare</h1>
             </div>
-            <h1 className="text-lg font-extrabold text-gray-900 tracking-tight">PetCare</h1>
+            <div className="flex items-center gap-2">
+              <button onClick={() => setActiveMember(null)}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition">
+                <span>{activeMember.avatar}</span> {activeMember.name}
+              </button>
+              <Button size="sm" onClick={() => { setEditingPet(null); setShowAddPet(true); }}>
+                <Plus size={16} /> Add Pet
+              </Button>
+            </div>
           </div>
-          <Button size="sm" onClick={() => { setEditingPet(null); setShowAddPet(true); }}>
-            <Plus size={16} /> Add Pet
-          </Button>
         </div>
-      </div>
 
-      {/* Content */}
-      <div className="max-w-lg mx-auto px-5 py-6 pb-24">
-        <Modal open={showAddPet} onClose={() => { setShowAddPet(false); setEditingPet(null); }} title={editingPet ? "Edit Pet" : "Add a Pet"}>
-          <AddPetForm onSave={savePet} onCancel={() => { setShowAddPet(false); setEditingPet(null); }} editPet={editingPet} />
-        </Modal>
+        {/* Content */}
+        <div className="max-w-lg mx-auto px-5 py-6 pb-24">
+          <Modal open={showAddPet} onClose={() => { setShowAddPet(false); setEditingPet(null); }} title={editingPet ? "Edit Pet" : "Add a Pet"}>
+            <AddPetForm onSave={savePet} onCancel={() => { setShowAddPet(false); setEditingPet(null); }} editPet={editingPet} />
+          </Modal>
 
-        {view === "detail" && selectedPet ? (
-          <PetDetail
-            pet={selectedPet}
-            data={data}
-            reload={reload}
-            onBack={() => setView("home")}
-            onEdit={() => { setEditingPet({ ...selectedPet }); setShowAddPet(true); }}
-          />
-        ) : view === "pets" ? (
-          <div>
-            <h2 className="text-lg font-extrabold text-gray-900 mb-4 tracking-tight">My Pets</h2>
-            {data.pets.length === 0 ? (
-              <EmptyState
-                icon="🐾"
-                title="No pets yet"
-                description="Add your first pet to start tracking their care."
-                action={<Button onClick={() => { setEditingPet(null); setShowAddPet(true); }}><Plus size={16} /> Add Pet</Button>}
-              />
-            ) : (
-              <div className="space-y-3">
-                {data.pets.map((pet: Pet) => {
-                  const age = calcAge(pet.birthDate);
-                  return (
-                    <Card key={pet.id} className="p-4" onClick={() => selectPet(pet.id)}>
-                      <div className="flex items-center gap-4">
-                        <div className="w-14 h-14 rounded-full overflow-hidden shadow-md shadow-indigo-100/50 flex-shrink-0">
-                          {pet.avatarUrl ? (
-                            <img src={pet.avatarUrl} alt={pet.name} className="w-full h-full object-cover" />
-                          ) : (
+          {view === "detail" && selectedPet ? (
+            <PetDetail
+              pet={selectedPet}
+              data={data}
+              reload={reload}
+              onBack={() => setView("home")}
+              onEdit={() => { setEditingPet({ ...selectedPet }); setShowAddPet(true); }}
+            />
+          ) : view === "pets" ? (
+            <div>
+              <h2 className="text-lg font-extrabold text-gray-900 mb-4 tracking-tight">My Pets</h2>
+              {data.pets.length === 0 ? (
+                <EmptyState
+                  icon="🐾"
+                  title="No pets yet"
+                  description="Add your first pet to start tracking their care."
+                  action={<Button onClick={() => { setEditingPet(null); setShowAddPet(true); }}><Plus size={16} /> Add Pet</Button>}
+                />
+              ) : (
+                <div className="space-y-3">
+                  {data.pets.map((pet: Pet) => {
+                    const age = calcAge(pet.birthDate);
+                    return (
+                      <Card key={pet.id} className="p-4" onClick={() => selectPet(pet.id)}>
+                        <div className="flex items-center gap-4">
+                          <div className="w-14 h-14 rounded-full overflow-hidden shadow-md shadow-indigo-100/50 flex-shrink-0">
                             <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-2xl">
                               {petAvatars[pet.type]}
                             </div>
-                          )}
-                        </div>
-                        <div className="flex-1">
-                          <h3 className="font-bold text-gray-900">{pet.name}</h3>
-                          <div className="flex flex-wrap gap-1.5 mt-1">
-                            {pet.breed && <Badge className="bg-indigo-50 text-indigo-600">{pet.breed}</Badge>}
-                            {age && <Badge className="bg-amber-50 text-amber-600">{age}</Badge>}
-                            {pet.weight && <Badge className="bg-emerald-50 text-emerald-600">{pet.weight} lbs</Badge>}
-                            {pet.gender && <Badge className="bg-purple-50 text-purple-600">{pet.gender}</Badge>}
                           </div>
+                          <div className="flex-1">
+                            <h3 className="font-bold text-gray-900">{pet.name}</h3>
+                            <div className="flex flex-wrap gap-1.5 mt-1">
+                              {pet.breed && <Badge className="bg-indigo-50 text-indigo-600">{pet.breed}</Badge>}
+                              {age && <Badge className="bg-amber-50 text-amber-600">{age}</Badge>}
+                              {pet.weight && <Badge className="bg-emerald-50 text-emerald-600">{pet.weight} lbs</Badge>}
+                              {pet.gender && <Badge className="bg-purple-50 text-purple-600">{pet.gender}</Badge>}
+                            </div>
+                          </div>
+                          <ChevronRight size={20} className="text-indigo-200" />
                         </div>
-                        <ChevronRight size={20} className="text-indigo-200" />
-                      </div>
-                    </Card>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        ) : (
-          <Dashboard data={data} onSelectPet={selectPet} />
-        )}
-      </div>
+                      </Card>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : (
+            <Dashboard data={data} onSelectPet={selectPet} />
+          )}
+        </div>
 
-      {/* Bottom Nav */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-indigo-50">
-        <div className="max-w-lg mx-auto flex">
-          {nav.map((item) => (
-            <button
-              key={item.id}
-              onClick={() => { setView(item.id); setSelectedPetId(null); }}
-              className={`flex-1 flex flex-col items-center gap-1 py-3 transition ${
-                view === item.id || (item.id === "home" && view === "detail")
-                  ? "text-indigo-600"
-                  : "text-gray-400 hover:text-gray-600"
-              }`}
-            >
-              {item.icon}
-              <span className="text-xs font-semibold">{item.label}</span>
-            </button>
-          ))}
+        {/* Bottom Nav */}
+        <div className="fixed bottom-0 left-0 right-0 bg-white/80 backdrop-blur-md border-t border-indigo-50">
+          <div className="max-w-lg mx-auto flex">
+            {nav.map((item) => (
+              <button
+                key={item.id}
+                onClick={() => { setView(item.id); setSelectedPetId(null); }}
+                className={`flex-1 flex flex-col items-center gap-1 py-3 transition ${
+                  view === item.id || (item.id === "home" && view === "detail")
+                    ? "text-indigo-600"
+                    : "text-gray-400 hover:text-gray-600"
+                }`}
+              >
+                {item.icon}
+                <span className="text-xs font-semibold">{item.label}</span>
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-    </div>
+    </MemberContext.Provider>
   );
 }

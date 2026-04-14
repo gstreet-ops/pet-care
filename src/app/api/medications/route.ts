@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     id: generateId(), petId: body.petId, name: body.name,
     dosage: body.dosage || null, frequency: body.frequency || "daily",
     startDate: body.startDate, endDate: body.endDate || null,
-    active: true, notes: body.notes || null,
+    active: true, notes: body.notes || null, loggedBy: body.loggedBy || null,
   }).returning();
   return NextResponse.json(med[0], { status: 201 });
 }

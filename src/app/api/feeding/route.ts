@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
   const log = await db.insert(feedingLogs).values({
     id, petId: body.petId, food: body.food,
     amount: body.amount || null, date: body.date,
-    time: body.time, notes: body.notes || null,
+    time: body.time, notes: body.notes || null, loggedBy: body.loggedBy || null,
   }).returning();
   return NextResponse.json(log[0], { status: 201 });
 }

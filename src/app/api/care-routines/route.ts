@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
   const body = await req.json();
   const routine = await db.insert(careRoutines).values({
     id: generateId(), petId: body.petId,
-    typeId: body.typeId, date: body.date, time: body.time,
+    typeId: body.typeId, date: body.date, time: body.time, loggedBy: body.loggedBy || null,
   }).returning();
   return NextResponse.json(routine[0], { status: 201 });
 }
