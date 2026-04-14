@@ -970,14 +970,19 @@ export default function Home() {
   const selectedPet = data.pets.find((p: Pet) => p.id === selectedPetId);
 
   const savePet = async (form: any) => {
-    if (editingPet?.id) {
-      await api.pets.update({ ...form, id: editingPet.id });
-    } else {
-      await api.pets.create(form);
+    try {
+      if (editingPet?.id) {
+        await api.pets.update({ ...form, id: editingPet.id });
+      } else {
+        await api.pets.create(form);
+      }
+      setShowAddPet(false);
+      setEditingPet(null);
+      reload();
+    } catch (e) {
+      alert("Failed to save pet. Please try again.");
+      console.error("Save pet error:", e);
     }
-    setShowAddPet(false);
-    setEditingPet(null);
-    reload();
   };
 
   const selectPet = (id: string) => {
