@@ -32,6 +32,33 @@ export const temperamentOptions = [
   "Independent", "Anxious", "Protective", "Gentle", "Stubborn",
 ];
 
+export const commonMedications: Record<string, { name: string; dosage: string }[]> = {
+  dog: [
+    { name: "Heartgard Plus", dosage: "1 chewable/month" },
+    { name: "NexGard", dosage: "1 chewable/month" },
+    { name: "Simparica Trio", dosage: "1 chewable/month" },
+    { name: "Apoquel", dosage: "Per vet instructions" },
+    { name: "Carprofen (Rimadyl)", dosage: "Per vet instructions" },
+    { name: "Trazodone", dosage: "Per vet instructions" },
+    { name: "Gabapentin", dosage: "Per vet instructions" },
+    { name: "Bravecto", dosage: "1 chew every 12 weeks" },
+    { name: "Prednisone", dosage: "Per vet instructions" },
+    { name: "Amoxicillin", dosage: "Per vet instructions" },
+  ],
+  cat: [
+    { name: "Revolution Plus", dosage: "1 topical/month" },
+    { name: "Bravecto Plus", dosage: "1 topical every 2 months" },
+    { name: "Prednisolone", dosage: "Per vet instructions" },
+    { name: "Gabapentin", dosage: "Per vet instructions" },
+    { name: "Methimazole", dosage: "Per vet instructions" },
+    { name: "Cerenia", dosage: "Per vet instructions" },
+    { name: "Amoxicillin", dosage: "Per vet instructions" },
+    { name: "Onsior", dosage: "Per vet instructions" },
+    { name: "Famotidine (Pepcid)", dosage: "Per vet instructions" },
+    { name: "Mirataz", dosage: "Per vet instructions" },
+  ],
+};
+
 export const careTypes: Record<string, { id: string; label: string; icon: string; color: string }[]> = {
   dog: [
     { id: "walk", label: "Walk", icon: "🦮", color: "bg-green-100 text-green-700" },

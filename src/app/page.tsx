@@ -15,7 +15,7 @@ import {
   formatDate, formatTime, todayStr, calcAge,
   genderOptions, foodTypeOptions, vaccinationStatusOptions,
   trainingStatusOptions, walkScheduleOptions, walkDurationOptions,
-  temperamentOptions,
+  temperamentOptions, commonMedications,
 } from "@/lib/constants";
 
 // ─── Types ───────────────────────────────────────────────────────
@@ -538,6 +538,23 @@ function MedicationSection({ pet, meds, reload }: { pet: Pet; meds: any[]; reloa
       </div>
       <Modal open={showAdd} onClose={() => setShowAdd(false)} title="Add Medication">
         <div className="space-y-3">
+          <div>
+            <label className="block text-sm font-semibold text-gray-700 mb-1.5">Quick Select</label>
+            <select
+              className="w-full px-3.5 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400 focus:border-transparent bg-gray-50/50 focus:bg-white transition"
+              value=""
+              onChange={(e) => {
+                const presets = commonMedications[pet.type] || commonMedications.dog;
+                const preset = presets.find((p) => p.name === e.target.value);
+                if (preset) setForm({ ...form, name: preset.name, dosage: preset.dosage });
+              }}
+            >
+              <option value="">Choose a common medication...</option>
+              {(commonMedications[pet.type] || commonMedications.dog).map((m) => (
+                <option key={m.name} value={m.name}>{m.name}</option>
+              ))}
+            </select>
+          </div>
           <Input label="Medication Name" placeholder="e.g., Heartgard" value={form.name} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, name: e.target.value })} />
           <Input label="Dosage" placeholder="e.g., 1 tablet, 0.5 ml" value={form.dosage} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, dosage: e.target.value })} />
           <Select label="Frequency" options={["daily", "twice daily", "weekly", "monthly", "as needed"]} value={form.frequency} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setForm({ ...form, frequency: e.target.value })} />
@@ -1007,7 +1024,7 @@ export default function Home() {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen">
       {/* Top Bar */}
       <div className="bg-white/80 backdrop-blur-md border-b border-indigo-50 px-5 py-4 sticky top-0 z-40">
         <div className="max-w-lg mx-auto flex items-center justify-between">

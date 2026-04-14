@@ -58,9 +58,15 @@ export async function POST(req: NextRequest) {
 export async function PUT(req: NextRequest) {
   const body = await req.json();
   if (!body.id) return NextResponse.json({ error: "id required" }, { status: 400 });
+  // Only update fields present in the request body (avoid nulling out unrelated fields)
+  const allFields = petFields(body);
+  const updates: Record<string, any> = {};
+  for (const [key, val] of Object.entries(allFields)) {
+    if (key in body) updates[key] = val;
+  }
   const updated = await db
     .update(pets)
-    .set(petFields(body))
+    .set(updates)
     .where(eq(pets.id, body.id))
     .returning();
   return NextResponse.json(updated[0]);

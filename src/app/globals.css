@@ -4,4 +4,7 @@
 
 body {
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(160deg, #eef2ff 0%, #e0e7ff 40%, #ede9fe 100%);
+  background-attachment: fixed;
+  min-height: 100vh;
 }
