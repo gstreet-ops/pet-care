@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     vet: body.vet || null, reason: body.reason,
     diagnosis: body.diagnosis || null, treatment: body.treatment || null,
     nextVisit: body.nextVisit || null,
-    cost: body.cost ? parseFloat(body.cost) : null,
+    cost: body.cost || null,
     notes: body.notes || null,
   }).returning();
   return NextResponse.json(visit[0], { status: 201 });

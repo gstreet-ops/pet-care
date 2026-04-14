@@ -47,4 +47,9 @@ export const api = {
     create: (data: any) => request<any>("/care-routines", { method: "POST", body: JSON.stringify(data) }),
     delete: (id: string) => request<any>(`/care-routines?id=${id}`, { method: "DELETE" }),
   },
+  petPhotos: {
+    list: (petId: string) => request<any[]>(`/pet-photos?petId=${petId}`),
+    create: (data: any) => request<any>("/pet-photos", { method: "POST", body: JSON.stringify(data) }),
+    delete: (id: string) => request<any>(`/pet-photos?id=${id}`, { method: "DELETE" }),
+  },
 };
