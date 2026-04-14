@@ -849,6 +849,11 @@ function PetDetail({ pet, data, reload, onBack, onEdit }: {
   const weights = data.weightHistory.filter((w: any) => w.petId === pet.id);
   const todayCare = data.careRoutines.filter((r: any) => r.petId === pet.id && r.date === today);
 
+  const handleAvatarUpload = async (file: File) => {
+    const url = await resizeImage(file, 400);
+    await api.pets.update({ id: pet.id, avatarUrl: url });
+    reload();
+  };
   const handleCoverUpload = async (file: File) => {
     const url = await resizeImage(file, 1200);
     await api.pets.update({ id: pet.id, coverUrl: url });
@@ -886,10 +891,27 @@ function PetDetail({ pet, data, reload, onBack, onEdit }: {
         <button onClick={onBack} className="absolute top-3 left-3 bg-white/20 backdrop-blur-sm p-2 rounded-xl text-white hover:bg-white/30 transition">
           <ArrowLeft size={18} />
         </button>
-        {/* Pet emoji */}
+        {/* Avatar */}
         <div className="absolute -bottom-9 left-5">
-          <div className="w-[72px] h-[72px] rounded-full border-4 border-white shadow-lg overflow-hidden bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-3xl">
-            {petAvatars[pet.type]}
+          <div className="relative">
+            <div className="w-[72px] h-[72px] rounded-full border-4 border-white shadow-lg overflow-hidden">
+              {pet.avatarUrl ? (
+                <img src={pet.avatarUrl} alt={pet.name} className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-3xl">
+                  {petAvatars[pet.type]}
+                </div>
+              )}
+            </div>
+            <label className="absolute -bottom-0.5 -right-0.5 w-6 h-6 rounded-full bg-gradient-to-r from-indigo-600 to-purple-600 flex items-center justify-center cursor-pointer shadow-md hover:scale-110 transition">
+              <Camera size={11} className="text-white" />
+              <input type="file" accept="image/*" className="hidden"
+                onChange={async (e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleAvatarUpload(f);
+                  e.target.value = "";
+                }} />
+            </label>
           </div>
         </div>
       </div>
@@ -978,9 +1000,13 @@ function Dashboard({ data, onSelectPet }: { data: AppData; onSelectPet: (id: str
               return (
                 <button key={pet.id} onClick={() => onSelectPet(pet.id)} className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-gray-50 transition">
                   <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0">
-                    <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-lg">
-                      {petAvatars[pet.type]}
-                    </div>
+                    {pet.avatarUrl ? (
+                      <img src={pet.avatarUrl} alt={pet.name} className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-lg">
+                        {petAvatars[pet.type]}
+                      </div>
+                    )}
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
@@ -1008,9 +1034,13 @@ function Dashboard({ data, onSelectPet }: { data: AppData; onSelectPet: (id: str
               return (
                 <div key={v.id} className="flex items-center gap-3 p-2 bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl">
                   <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0">
-                    <div className="w-full h-full bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center text-sm">
-                      {pet ? petAvatars[pet.type] : "🐾"}
-                    </div>
+                    {pet?.avatarUrl ? (
+                      <img src={pet.avatarUrl} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center text-sm">
+                        {pet ? petAvatars[pet.type] : "🐾"}
+                      </div>
+                    )}
                   </div>
                   <div className="flex-1">
                     <div className="text-sm font-semibold text-gray-800">{pet?.name} — {v.reason}</div>
@@ -1032,9 +1062,13 @@ function Dashboard({ data, onSelectPet }: { data: AppData; onSelectPet: (id: str
               return (
                 <div key={m.id} className="flex items-center gap-3 p-2 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl">
                   <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0">
-                    <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-sm">
-                      {pet ? petAvatars[pet.type] : "🐾"}
-                    </div>
+                    {pet?.avatarUrl ? (
+                      <img src={pet.avatarUrl} alt="" className="w-full h-full object-cover" />
+                    ) : (
+                      <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-sm">
+                        {pet ? petAvatars[pet.type] : "🐾"}
+                      </div>
+                    )}
                   </div>
                   <div className="flex-1">
                     <div className="text-sm font-semibold text-gray-800">{pet?.name} — {m.name}</div>
@@ -1192,9 +1226,13 @@ export default function Home() {
                       <Card key={pet.id} className="p-4" onClick={() => selectPet(pet.id)}>
                         <div className="flex items-center gap-4">
                           <div className="w-14 h-14 rounded-full overflow-hidden shadow-md shadow-indigo-100/50 flex-shrink-0">
-                            <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-2xl">
-                              {petAvatars[pet.type]}
-                            </div>
+                            {pet.avatarUrl ? (
+                              <img src={pet.avatarUrl} alt={pet.name} className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-2xl">
+                                {petAvatars[pet.type]}
+                              </div>
+                            )}
                           </div>
                           <div className="flex-1">
                             <h3 className="font-bold text-gray-900">{pet.name}</h3>
