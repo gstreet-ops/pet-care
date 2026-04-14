@@ -42,23 +42,58 @@ type AppData = {
   careRoutines: any[];
 };
 
-type HouseholdMember = { id: string; name: string; avatar: string };
+type HouseholdMember = { id: string; name: string; avatar: string; photoUrl?: string };
 const MemberContext = createContext<{ member: HouseholdMember | null }>({ member: null });
 function useActiveMember() { return useContext(MemberContext).member; }
 
 const MEMBER_EMOJIS = ["👤", "👩", "👨", "👧", "👦", "👵", "👴", "🧑", "👱", "🧔"];
+
+// ─── Member Avatar ──────────────────────────────────────────────
+function MemberAvatar({ member, size = "md" }: { member: HouseholdMember; size?: "sm" | "md" | "lg" }) {
+  const dims = { sm: "w-8 h-8 text-sm", md: "w-11 h-11 text-lg", lg: "w-16 h-16 text-2xl" };
+  return (
+    <div className={`${dims[size]} rounded-full overflow-hidden flex-shrink-0 shadow-sm`}>
+      {member.photoUrl ? (
+        <img src={member.photoUrl} alt={member.name} className="w-full h-full object-cover" />
+      ) : (
+        <div className={`w-full h-full bg-gradient-to-br from-violet-400 to-fuchsia-500 flex items-center justify-center`}>
+          <span>{member.avatar}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Member Photo Upload ────────────────────────────────────────
+function MemberPhotoInput({ onPhoto }: { onPhoto: (dataUrl: string) => void }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  return (
+    <>
+      <button onClick={() => inputRef.current?.click()}
+        className="w-9 h-9 rounded-lg bg-indigo-50 text-indigo-500 flex items-center justify-center hover:bg-indigo-100 transition" title="Upload photo">
+        <Camera size={16} />
+      </button>
+      <input ref={inputRef} type="file" accept="image/*" className="hidden"
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          if (f) { const url = await resizeImage(f, 200); onPhoto(url); }
+          e.target.value = "";
+        }} />
+    </>
+  );
+}
 
 // ─── Household Setup Screen ─────────────────────────────────────
 function HouseholdSetup({ onDone }: { onDone: () => void }) {
   const [members, setMembers] = useState<HouseholdMember[]>([]);
   const [name, setName] = useState("");
   const [emoji, setEmoji] = useState("👤");
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
 
   const addMember = async () => {
     if (!name.trim()) return;
-    await api.household.create({ name: name.trim(), avatar: emoji });
-    setName("");
-    setEmoji("👤");
+    await api.household.create({ name: name.trim(), avatar: emoji, photoUrl });
+    setName(""); setEmoji("👤"); setPhotoUrl(null);
     const updated = await api.household.list();
     setMembers(updated);
   };
@@ -81,13 +116,24 @@ function HouseholdSetup({ onDone }: { onDone: () => void }) {
         </div>
 
         <Card className="p-5 mb-4">
-          <div className="flex gap-2 mb-3 flex-wrap">
-            {MEMBER_EMOJIS.map((e) => (
-              <button key={e} onClick={() => setEmoji(e)}
-                className={`w-9 h-9 rounded-lg text-lg flex items-center justify-center transition ${emoji === e ? "bg-indigo-100 ring-2 ring-indigo-500" : "hover:bg-gray-100"}`}
-              >{e}</button>
-            ))}
-          </div>
+          {photoUrl ? (
+            <div className="flex items-center gap-3 mb-3">
+              <div className="w-11 h-11 rounded-full overflow-hidden shadow-sm">
+                <img src={photoUrl} alt="" className="w-full h-full object-cover" />
+              </div>
+              <span className="text-sm text-gray-500">Photo added</span>
+              <button onClick={() => setPhotoUrl(null)} className="ml-auto text-xs text-red-400 hover:text-red-600">Remove</button>
+            </div>
+          ) : (
+            <div className="flex gap-2 mb-3 flex-wrap items-center">
+              {MEMBER_EMOJIS.map((e) => (
+                <button key={e} onClick={() => setEmoji(e)}
+                  className={`w-9 h-9 rounded-lg text-lg flex items-center justify-center transition ${emoji === e ? "bg-indigo-100 ring-2 ring-indigo-500" : "hover:bg-gray-100"}`}
+                >{e}</button>
+              ))}
+              <MemberPhotoInput onPhoto={(url) => setPhotoUrl(url)} />
+            </div>
+          )}
           <div className="flex gap-2">
             <Input placeholder="Name" value={name} onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
               onKeyDown={(e: React.KeyboardEvent) => { if (e.key === "Enter") addMember(); }} />
@@ -100,7 +146,7 @@ function HouseholdSetup({ onDone }: { onDone: () => void }) {
             <div className="space-y-2">
               {members.map((m) => (
                 <div key={m.id} className="flex items-center gap-3 p-2 rounded-xl bg-gray-50">
-                  <span className="text-xl">{m.avatar}</span>
+                  <MemberAvatar member={m} size="sm" />
                   <span className="flex-1 font-semibold text-gray-800">{m.name}</span>
                   <button onClick={() => removeMember(m.id)} className="p-1 rounded-lg hover:bg-red-50 transition">
                     <Trash2 size={14} className="text-red-400" />
@@ -120,20 +166,32 @@ function HouseholdSetup({ onDone }: { onDone: () => void }) {
 }
 
 // ─── Member Picker Screen ───────────────────────────────────────
-function MemberPicker({ members, onSelect, onManage }: {
+function MemberPicker({ members, onSelect, onManage, appName, appLogo }: {
   members: HouseholdMember[]; onSelect: (m: HouseholdMember) => void; onManage: () => void;
+  appName: string; appLogo: string | null;
 }) {
   return (
     <div className="min-h-screen flex items-center justify-center p-5">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <div className="text-4xl mb-3">🐾</div>
-          <h1 className="text-2xl font-extrabold text-gray-900 tracking-tight">Who&apos;s logging in?</h1>
+          {appLogo ? (
+            <div className="w-16 h-16 rounded-2xl overflow-hidden mx-auto mb-4 shadow-lg">
+              <img src={appLogo} alt="" className="w-full h-full object-cover" />
+            </div>
+          ) : (
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-indigo-200/50">
+              <PawPrint size={28} className="text-white" />
+            </div>
+          )}
+          <h1 className="text-xl font-extrabold text-gray-900 tracking-tight mb-1">{appName}</h1>
+          <p className="text-sm text-gray-500">Who&apos;s logging in?</p>
         </div>
         <div className="grid grid-cols-2 gap-3">
           {members.map((m) => (
             <Card key={m.id} className="p-5 text-center" onClick={() => onSelect(m)}>
-              <div className="text-3xl mb-2">{m.avatar}</div>
+              <div className="flex justify-center mb-2">
+                <MemberAvatar member={m} size="lg" />
+              </div>
               <div className="font-bold text-gray-900">{m.name}</div>
             </Card>
           ))}
@@ -1098,9 +1156,21 @@ export default function Home() {
   const [membersLoaded, setMembersLoaded] = useState(false);
   const [showSetup, setShowSetup] = useState(false);
 
+  // App settings state
+  const [appName, setAppName] = useState("PetCare");
+  const [appLogo, setAppLogo] = useState<string | null>(null);
+  const [showAppSettings, setShowAppSettings] = useState(false);
+  const [editAppName, setEditAppName] = useState("PetCare");
+  const logoInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
-    api.household.list().then((m) => {
+    Promise.all([
+      api.household.list(),
+      api.settings.get(),
+    ]).then(([m, s]) => {
       setMembers(m);
+      if (s.appName) { setAppName(s.appName); setEditAppName(s.appName); }
+      if (s.appLogo) setAppLogo(s.appLogo);
       setMembersLoaded(true);
     }).catch(() => setMembersLoaded(true));
   }, []);
@@ -1108,6 +1178,24 @@ export default function Home() {
   const refreshMembers = async () => {
     const m = await api.household.list();
     setMembers(m);
+  };
+
+  const saveAppName = async () => {
+    if (editAppName.trim()) {
+      await api.settings.set("appName", editAppName.trim());
+      setAppName(editAppName.trim());
+    }
+  };
+
+  const handleLogoUpload = async (file: File) => {
+    const url = await resizeImage(file, 200);
+    await api.settings.set("appLogo", url);
+    setAppLogo(url);
+  };
+
+  const removeLogo = async () => {
+    await api.settings.set("appLogo", "");
+    setAppLogo(null);
   };
 
   const selectedPet = data.pets.find((p: Pet) => p.id === selectedPetId);
@@ -1161,6 +1249,8 @@ export default function Home() {
         members={members}
         onSelect={setActiveMember}
         onManage={() => setShowSetup(true)}
+        appName={appName}
+        appLogo={appLogo}
       />
     );
   }
@@ -1173,19 +1263,69 @@ export default function Home() {
   return (
     <MemberContext.Provider value={{ member: activeMember }}>
       <div className="min-h-screen">
-        {/* Top Bar */}
-        <div className="bg-white/80 backdrop-blur-md border-b border-indigo-50 px-5 py-4 sticky top-0 z-40">
-          <div className="max-w-lg mx-auto flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-md shadow-indigo-200/50">
-                <PawPrint size={18} className="text-white" />
+        {/* App Settings Modal */}
+        <Modal open={showAppSettings} onClose={() => setShowAppSettings(false)} title="Customize App">
+          <div className="space-y-5">
+            <div>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">App Logo</label>
+              <div className="flex items-center gap-4">
+                <div className="w-16 h-16 rounded-2xl overflow-hidden shadow-md flex-shrink-0">
+                  {appLogo ? (
+                    <img src={appLogo} alt="" className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
+                      <PawPrint size={24} className="text-white" />
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-2">
+                  <Button size="sm" variant="secondary" onClick={() => logoInputRef.current?.click()}>
+                    <Camera size={14} /> {appLogo ? "Change" : "Upload"} Logo
+                  </Button>
+                  {appLogo && (
+                    <button onClick={removeLogo} className="text-xs text-red-400 hover:text-red-600">Remove logo</button>
+                  )}
+                </div>
+                <input ref={logoInputRef} type="file" accept="image/*" className="hidden"
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (f) await handleLogoUpload(f);
+                    e.target.value = "";
+                  }} />
               </div>
-              <h1 className="text-lg font-extrabold text-gray-900 tracking-tight">PetCare</h1>
             </div>
+            <div>
+              <Input label="App Name" value={editAppName}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setEditAppName(e.target.value)}
+                onKeyDown={(e: React.KeyboardEvent) => { if (e.key === "Enter") { saveAppName(); setShowAppSettings(false); } }}
+              />
+            </div>
+            <Button onClick={() => { saveAppName(); setShowAppSettings(false); }} className="w-full">
+              <Save size={16} /> Save
+            </Button>
+          </div>
+        </Modal>
+
+        {/* Top Bar */}
+        <div className="bg-white/80 backdrop-blur-md border-b border-indigo-50 px-5 py-3 sticky top-0 z-40">
+          <div className="max-w-lg mx-auto flex items-center justify-between">
+            <button onClick={() => setShowAppSettings(true)} className="flex items-center gap-2.5 hover:opacity-80 transition">
+              <div className="w-9 h-9 rounded-xl overflow-hidden shadow-md shadow-indigo-200/50 flex-shrink-0">
+                {appLogo ? (
+                  <img src={appLogo} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
+                    <PawPrint size={18} className="text-white" />
+                  </div>
+                )}
+              </div>
+              <h1 className="text-lg font-extrabold text-gray-900 tracking-tight">{appName}</h1>
+            </button>
             <div className="flex items-center gap-2">
               <button onClick={() => setActiveMember(null)}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition">
-                <span>{activeMember.avatar}</span> {activeMember.name}
+                className="flex items-center gap-1.5 px-2 py-1.5 rounded-xl text-xs font-semibold bg-indigo-50 text-indigo-600 hover:bg-indigo-100 transition">
+                <MemberAvatar member={activeMember} size="sm" />
+                <span className="hidden sm:inline">{activeMember.name}</span>
               </button>
               <Button size="sm" onClick={() => { setEditingPet(null); setShowAddPet(true); }}>
                 <Plus size={16} /> Add Pet

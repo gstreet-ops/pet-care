@@ -1,10 +1,17 @@
 import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
 
+// ─── App Settings ────────────────────────────────────────────────
+export const appSettings = sqliteTable("app_settings", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+});
+
 // ─── Household Members ───────────────────────────────────────────
 export const householdMembers = sqliteTable("household_members", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   avatar: text("avatar").notNull().default("👤"),
+  photoUrl: text("photo_url"),
   createdAt: text("created_at").notNull().default("(datetime('now'))"),
 });
 

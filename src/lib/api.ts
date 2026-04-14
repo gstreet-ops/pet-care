@@ -50,7 +50,12 @@ export const api = {
   household: {
     list: () => request<any[]>("/household"),
     create: (data: any) => request<any>("/household", { method: "POST", body: JSON.stringify(data) }),
+    update: (data: any) => request<any>("/household", { method: "PUT", body: JSON.stringify(data) }),
     delete: (id: string) => request<any>(`/household?id=${id}`, { method: "DELETE" }),
+  },
+  settings: {
+    get: () => request<Record<string, string>>("/settings"),
+    set: (key: string, value: string) => request<any>("/settings", { method: "PUT", body: JSON.stringify({ key, value }) }),
   },
   petPhotos: {
     list: (petId: string) => request<any[]>(`/pet-photos?petId=${petId}`),
