@@ -1024,120 +1024,111 @@ function PetDetail({ pet, data, reload, onBack, onEdit }: {
 // ─── Dashboard ───────────────────────────────────────────────────
 function Dashboard({ data, onSelectPet }: { data: AppData; onSelectPet: (id: string) => void }) {
   const today = todayStr();
-  const upcomingVets = data.vetVisits
-    .filter((v: any) => v.nextVisit && v.nextVisit >= today)
-    .sort((a: any, b: any) => a.nextVisit.localeCompare(b.nextVisit))
-    .slice(0, 3);
-  const activeMeds = data.medications.filter((m: any) => m.active);
+
+  if (data.pets.length === 0) {
+    return (
+      <EmptyState
+        icon="🐾"
+        title="Welcome!"
+        description="Add your first pet to get started."
+        action={null}
+      />
+    );
+  }
 
   return (
-    <div className="space-y-5">
-      <div className="grid grid-cols-3 gap-3">
-        <Card className="p-4 text-center !bg-gradient-to-br !from-indigo-500 !to-purple-600 !border-indigo-400">
-          <div className="text-2xl font-extrabold text-white">{data.pets.length}</div>
-          <div className="text-xs text-indigo-100 mt-1 font-medium">Pets</div>
-        </Card>
-        <Card className="p-4 text-center !bg-gradient-to-br !from-emerald-500 !to-teal-600 !border-emerald-400">
-          <div className="text-2xl font-extrabold text-white">{activeMeds.length}</div>
-          <div className="text-xs text-emerald-100 mt-1 font-medium">Active Meds</div>
-        </Card>
-        <Card className="p-4 text-center !bg-gradient-to-br !from-amber-500 !to-orange-600 !border-amber-400">
-          <div className="text-2xl font-extrabold text-white">{upcomingVets.length}</div>
-          <div className="text-xs text-amber-100 mt-1 font-medium">Upcoming Visits</div>
-        </Card>
-      </div>
+    <div className="space-y-4">
+      {data.pets.map((pet: Pet) => {
+        const types = careTypes[pet.type] || careTypes.dog;
+        const todayCare = data.careRoutines.filter((r: any) => r.petId === pet.id && r.date === today);
+        const carePct = types.length > 0 ? Math.round((todayCare.length / types.length) * 100) : 0;
+        const petMeds = data.medications.filter((m: any) => m.petId === pet.id && m.active);
+        const nextVet = data.vetVisits
+          .filter((v: any) => v.petId === pet.id && v.nextVisit && v.nextVisit >= today)
+          .sort((a: any, b: any) => a.nextVisit.localeCompare(b.nextVisit))[0];
+        const age = calcAge(pet.birthDate);
 
-      {data.pets.length > 0 && (
-        <Card className="p-5">
-          <h3 className="font-bold text-gray-800 mb-3">Today&apos;s Progress</h3>
-          <div className="space-y-3">
-            {data.pets.map((pet: Pet) => {
-              const types = careTypes[pet.type] || careTypes.dog;
-              const todayLogs = data.careRoutines.filter((r: any) => r.petId === pet.id && r.date === today);
-              const pct = types.length > 0 ? Math.round((todayLogs.length / types.length) * 100) : 0;
-              return (
-                <button key={pet.id} onClick={() => onSelectPet(pet.id)} className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-gray-50 transition">
-                  <div className="w-10 h-10 rounded-full overflow-hidden flex-shrink-0">
-                    {pet.avatarUrl ? (
-                      <img src={pet.avatarUrl} alt={pet.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-lg">
-                        {petAvatars[pet.type]}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-semibold text-gray-800">{pet.name}</span>
-                      <span className="text-xs text-gray-400">{todayLogs.length}/{types.length}</span>
+        return (
+          <Card key={pet.id} className="overflow-hidden" onClick={() => onSelectPet(pet.id)}>
+            {/* Pet cover / header */}
+            <div className="relative h-28">
+              {pet.coverUrl ? (
+                <img src={pet.coverUrl} alt="" className="w-full h-full object-cover" />
+              ) : (
+                <div className="w-full h-full bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500" />
+              )}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent" />
+              <div className="absolute bottom-3 left-4 flex items-center gap-3">
+                <div className="w-12 h-12 rounded-full border-2 border-white shadow-lg overflow-hidden flex-shrink-0">
+                  {pet.avatarUrl ? (
+                    <img src={pet.avatarUrl} alt={pet.name} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-xl">
+                      {petAvatars[pet.type]}
                     </div>
-                    <div className="h-1.5 bg-gray-100 rounded-full mt-1.5 overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-500 rounded-full transition-all duration-500" style={{ width: `${pct}%` }} />
-                    </div>
-                  </div>
-                  <ChevronRight size={16} className="text-gray-300" />
-                </button>
-              );
-            })}
-          </div>
-        </Card>
-      )}
-
-      {upcomingVets.length > 0 && (
-        <Card className="p-5">
-          <h3 className="font-bold text-gray-800 mb-3 flex items-center gap-2"><Calendar size={16} /> Upcoming Vet Visits</h3>
-          <div className="space-y-2">
-            {upcomingVets.map((v: any) => {
-              const pet = data.pets.find((p: Pet) => p.id === v.petId);
-              return (
-                <div key={v.id} className="flex items-center gap-3 p-2 bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl">
-                  <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0">
-                    {pet?.avatarUrl ? (
-                      <img src={pet.avatarUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-amber-300 to-orange-400 flex items-center justify-center text-sm">
-                        {pet ? petAvatars[pet.type] : "🐾"}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold text-gray-800">{pet?.name} — {v.reason}</div>
-                    <div className="text-xs text-amber-600">{formatDate(v.nextVisit)}{v.vet && ` · ${v.vet}`}</div>
+                  )}
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-white text-lg tracking-tight leading-tight drop-shadow-sm">{pet.name}</h3>
+                  <div className="flex gap-1.5 mt-0.5">
+                    {pet.breed && <span className="text-xs text-white/80 font-medium">{pet.breed}</span>}
+                    {age && <span className="text-xs text-white/60">· {age}</span>}
+                    {pet.weight && <span className="text-xs text-white/60">· {pet.weight} lbs</span>}
                   </div>
                 </div>
-              );
-            })}
-          </div>
-        </Card>
-      )}
+              </div>
+              <ChevronRight size={18} className="absolute bottom-4 right-3 text-white/60" />
+            </div>
 
-      {activeMeds.length > 0 && (
-        <Card className="p-5">
-          <h3 className="font-bold text-gray-800 mb-3 flex items-center gap-2"><Pill size={16} /> Active Medications</h3>
-          <div className="space-y-2">
-            {activeMeds.map((m: any) => {
-              const pet = data.pets.find((p: Pet) => p.id === m.petId);
-              return (
-                <div key={m.id} className="flex items-center gap-3 p-2 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl">
-                  <div className="w-8 h-8 rounded-full overflow-hidden flex-shrink-0">
-                    {pet?.avatarUrl ? (
-                      <img src={pet.avatarUrl} alt="" className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full bg-gradient-to-br from-indigo-400 to-purple-500 flex items-center justify-center text-sm">
-                        {pet ? petAvatars[pet.type] : "🐾"}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-sm font-semibold text-gray-800">{pet?.name} — {m.name}</div>
-                    <div className="text-xs text-indigo-500">{m.dosage && `${m.dosage} · `}{m.frequency}</div>
-                  </div>
+            {/* Quick stats row */}
+            <div className="px-4 py-3 flex items-center gap-3">
+              {/* Care progress */}
+              <div className="flex-1">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs font-semibold text-gray-500 flex items-center gap-1">
+                    <Activity size={11} /> Today&apos;s Care
+                  </span>
+                  <span className="text-xs font-bold text-gray-700">{todayCare.length}/{types.length}</span>
                 </div>
-              );
-            })}
-          </div>
-        </Card>
-      )}
+                <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                  <div className={`h-full rounded-full transition-all duration-500 ${carePct === 100 ? "bg-gradient-to-r from-emerald-400 to-teal-400" : "bg-gradient-to-r from-indigo-500 to-purple-500"}`} style={{ width: `${carePct}%` }} />
+                </div>
+              </div>
+
+              {/* Divider */}
+              <div className="w-px h-8 bg-gray-100" />
+
+              {/* Meds + Vet compact */}
+              <div className="flex gap-3">
+                {petMeds.length > 0 && (
+                  <div className="text-center">
+                    <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center mx-auto mb-0.5">
+                      <Pill size={14} className="text-indigo-500" />
+                    </div>
+                    <span className="text-[10px] font-semibold text-gray-500">{petMeds.length} med{petMeds.length !== 1 ? "s" : ""}</span>
+                  </div>
+                )}
+                {nextVet && (
+                  <div className="text-center">
+                    <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center mx-auto mb-0.5">
+                      <Stethoscope size={14} className="text-amber-500" />
+                    </div>
+                    <span className="text-[10px] font-semibold text-gray-500">{formatDate(nextVet.nextVisit).split(",")[0]}</span>
+                  </div>
+                )}
+                {petMeds.length === 0 && !nextVet && (
+                  <div className="text-center">
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center mx-auto mb-0.5">
+                      <Heart size={14} className="text-emerald-500" />
+                    </div>
+                    <span className="text-[10px] font-semibold text-gray-500">Healthy</span>
+                  </div>
+                )}
+              </div>
+            </div>
+          </Card>
+        );
+      })}
     </div>
   );
 }
